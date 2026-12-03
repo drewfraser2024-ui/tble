@@ -1,7 +1,7 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
-  appId: 'app.tble',
+  appId: 'com.tbleit.app',
   appName: 'Tble',
   webDir: 'public',
   server: {

@@ -32,11 +32,12 @@ export interface Review {
   overall_rating: number;
   review_text: string;
   verification_status: VerificationStatus;
-  receipt_url: string | null;
-  receipt_total: number | null;
-  receipt_dated_on: string | null;
-  verification_confidence: number | null;
-  verified_at: string | null;
+  // Receipt details are only loaded server-side / for owners — never on public pages.
+  receipt_url?: string | null;
+  receipt_total?: number | null;
+  receipt_dated_on?: string | null;
+  verification_confidence?: number | null;
+  verified_at?: string | null;
   created_at: string;
   updated_at: string;
   ratings?: ReviewRating[];

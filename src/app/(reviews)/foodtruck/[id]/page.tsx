@@ -20,7 +20,7 @@ export default async function FoodTruckDetailPage({ params }: { params: Promise<
   const { data: reviews } = await supabase
     .from('reviews')
     .select(`
-      *,
+      id, business_id, user_id, user_display_name, overall_rating, review_text, created_at, updated_at, verification_status,
       ratings:review_ratings(*),
       images:review_images(*),
       comments:comments(*),

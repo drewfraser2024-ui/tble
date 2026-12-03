@@ -7,7 +7,15 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-        <string>Tble</string>
+	<string>Tble It</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Tble It uses the camera so you can photograph your receipt to verify a visit and add photos to your reviews.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Tble It needs access to your photos so you can add receipt and review images.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Tble It can save images you add to your reviews.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Tble It uses your location to show reviewed businesses near you on the map.</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
 	<key>CFBundleIdentifier</key>
