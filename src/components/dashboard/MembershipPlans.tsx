@@ -43,7 +43,7 @@ const PLANS = [
     price: 29,
     period: '/mo',
     badge: null,
-    cta: 'Upgrade to Premium',
+    cta: 'Coming Soon',
     description: 'Boost your visibility and unlock smart insights.',
     color: {
       bg: '',
@@ -73,7 +73,7 @@ const PLANS = [
     price: 59,
     period: '/mo',
     badge: 'Most Popular',
-    cta: 'Upgrade to Gold',
+    cta: 'Coming Soon',
     description: 'Everything in Premium plus promotions & targeting.',
     color: {
       bg: '',
@@ -105,7 +105,7 @@ const PLANS = [
     price: 99,
     period: '/mo',
     badge: 'Best Value',
-    cta: 'Upgrade to Platinum',
+    cta: 'Coming Soon',
     description: 'The ultimate toolkit for serious business growth.',
     color: {
       bg: '',
@@ -331,12 +331,15 @@ export default function MembershipPlans() {
 
                 {/* CTA */}
                 <button
+                  disabled
+                  aria-disabled="true"
+                  title={plan.price === 0 ? 'Your current plan' : 'Paid plans are coming soon'}
                   className={`
                     w-full py-3 rounded-xl ${c.buttonText} font-semibold text-sm
                     ${c.button} ${c.buttonRing}
                     focus:outline-none focus:ring-4
                     transition-all duration-200
-                    active:scale-[0.98]
+                    disabled:cursor-not-allowed disabled:opacity-60 disabled:active:scale-100
                   `}
                 >
                   {plan.cta}
