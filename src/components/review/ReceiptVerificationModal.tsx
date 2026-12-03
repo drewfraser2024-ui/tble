@@ -1,7 +1,6 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { createClient } from '@/lib/supabase/client';
 import { useImageUpload } from '@/hooks/useImageUpload';
 import { MAX_IMAGE_SIZE_MB } from '@/lib/constants';
 import type { ReceiptScanResult } from '@/types/review';
@@ -39,14 +38,18 @@ function fileToBase64(file: File): Promise<string> {
   });
 }
 
-async function scanReceipt(file: File, businessName: string): Promise<ReceiptScanResult> {
+async function scanReceipt(
+  file: File,
+  businessName: string,
+  extra: { reviewId: string; receiptStoragePath?: string; receiptUrl?: string }
+): Promise<ReceiptScanResult> {
   const imageBase64 = await fileToBase64(file);
   const mediaType = file.name.split('.').pop()?.toLowerCase() || 'jpg';
 
   const res = await fetch('/api/verify-receipt', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ imageBase64, mediaType, businessName }),
+    body: JSON.stringify({ imageBase64, mediaType, businessName, ...extra }),
   });
 
   if (!res.ok) {
@@ -66,7 +69,6 @@ export default function ReceiptVerificationModal({
   businessName,
   onClose,
 }: ReceiptVerificationModalProps) {
-  const supabase = createClient();
   const { uploadReceipt } = useImageUpload();
   const inputRef = useRef<HTMLInputElement>(null);
 
@@ -120,32 +122,22 @@ export default function ReceiptVerificationModal({
     setActiveStep(0);
 
     try {
-      // Kick off the real OCR/verification and the storage upload together;
-      // animate the step indicator while they run.
-      const scanPromise = scanReceipt(file, businessName);
+      // Upload the receipt first so its path can be passed to the server. The
+      // server performs the AI verification AND writes verification_status with
+      // the service-role key — the browser cannot set it (prevents forged badges).
+      const { storagePath, publicUrl } = await uploadReceipt(file, reviewId);
+
+      const scanPromise = scanReceipt(file, businessName, {
+        reviewId,
+        receiptStoragePath: storagePath,
+        receiptUrl: publicUrl,
+      });
       for (let i = 0; i < SCAN_STEPS.length; i++) {
         setActiveStep(i);
         await new Promise((r) => setTimeout(r, 450));
       }
 
       const scan = await scanPromise;
-      const { storagePath, publicUrl } = await uploadReceipt(file, reviewId);
-
-      const { error: updateError } = await supabase
-        .from('reviews')
-        .update({
-          verification_status: scan.status,
-          receipt_storage_path: storagePath,
-          receipt_url: publicUrl,
-          receipt_total: scan.detectedTotal,
-          receipt_dated_on: scan.detectedDate,
-          verification_confidence: scan.confidence,
-          verified_at: scan.status === 'verified' ? new Date().toISOString() : null,
-        })
-        .eq('id', reviewId);
-
-      if (updateError) throw updateError;
-
       setResult(scan);
       setStage('done');
     } catch (err) {

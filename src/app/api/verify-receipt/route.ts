@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import Anthropic from '@anthropic-ai/sdk';
 import { zodOutputFormat } from '@anthropic-ai/sdk/helpers/zod';
 import { z } from 'zod';
+import { createClient as createServiceClient } from '@supabase/supabase-js';
 
 export const runtime = 'nodejs';
 
@@ -80,14 +81,21 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: { imageBase64?: string; mediaType?: string; businessName?: string };
+  let body: {
+    imageBase64?: string;
+    mediaType?: string;
+    businessName?: string;
+    reviewId?: string;
+    receiptStoragePath?: string;
+    receiptUrl?: string;
+  };
   try {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
   }
 
-  const { imageBase64, mediaType, businessName } = body;
+  const { imageBase64, mediaType, businessName, reviewId, receiptStoragePath, receiptUrl } = body;
   if (!imageBase64 || !businessName) {
     return NextResponse.json(
       { error: 'imageBase64 and businessName are required.' },
@@ -147,6 +155,42 @@ export async function POST(req: NextRequest) {
     else if (matchedBusinessName && data.is_receipt && data.looks_authentic && passedCount >= 3) status = 'verified';
     else if (passedCount >= 2) status = 'pending';
     else status = 'unverified';
+
+    // SECURITY: the verification status is written here on the server with the
+    // service-role key — the browser can no longer set it (an RLS trigger blocks
+    // client writes to verification columns). This prevents forged "Verified Visit".
+    const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (reviewId && serviceKey && supabaseUrl) {
+      const admin = createServiceClient(supabaseUrl, serviceKey, {
+        auth: { persistSession: false },
+      });
+      const { error: updateError } = await admin
+        .from('reviews')
+        .update({
+          verification_status: status,
+          verification_confidence: confidence,
+          receipt_total: data.total_amount,
+          receipt_dated_on: data.purchase_date,
+          receipt_storage_path: receiptStoragePath ?? null,
+          receipt_url: receiptUrl ?? null,
+          verified_at: status === 'verified' ? new Date().toISOString() : null,
+        })
+        .eq('id', reviewId);
+      if (updateError) {
+        console.error('Receipt verification DB write failed:', updateError.message);
+        return NextResponse.json(
+          { error: 'Could not save verification. Please try again.' },
+          { status: 500 }
+        );
+      }
+    } else if (reviewId && !serviceKey) {
+      console.error('SUPABASE_SERVICE_ROLE_KEY not configured — cannot persist verification.');
+      return NextResponse.json(
+        { error: 'Verification is not fully configured.' },
+        { status: 503 }
+      );
+    }
 
     return NextResponse.json({
       status,
