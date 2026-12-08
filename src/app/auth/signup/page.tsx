@@ -18,10 +18,11 @@ export default function SignUpPage() {
     setLoading(true);
 
     const supabase = createClient();
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
+        emailRedirectTo: `${window.location.origin}/auth/callback`,
         data: {
           full_name: displayName,
           role: 'user',
@@ -35,6 +36,15 @@ export default function SignUpPage() {
       return;
     }
 
+    // If email confirmation is disabled, signUp returns a live session —
+    // log the user straight in (required for the native app, where email
+    // confirmation links can't return into the app).
+    if (data.session) {
+      window.location.href = '/';
+      return;
+    }
+
+    // Otherwise email confirmation is required — show the check-email screen.
     setSuccess(true);
     setLoading(false);
   }
