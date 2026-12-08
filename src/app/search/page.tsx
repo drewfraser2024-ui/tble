@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { createClient } from '@/lib/supabase/server';
 import StarRating from '@/components/ui/StarRating';
+import SearchBar from '@/components/search/SearchBar';
 
 export const metadata = {
   title: 'Search - Tble',
@@ -15,15 +16,16 @@ export default async function SearchPage({
 
   if (!q) {
     return (
-      <div className="max-w-2xl mx-auto px-5 py-16 text-center">
-        <div className="glass-card p-10">
+      <div className="max-w-2xl mx-auto px-5 py-8">
+        <h1 className="text-2xl font-bold text-white mb-4">Search</h1>
+        <SearchBar initialQuery="" />
+        <div className="glass-card p-10 text-center mt-2">
           <div className="w-14 h-14 rounded-full bg-turquoise/15 flex items-center justify-center mx-auto mb-5">
             <svg className="w-7 h-7 text-turquoise" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.8} d="m21 21-4.3-4.3M11 19a8 8 0 1 1 0-16 8 8 0 0 1 0 16Z" />
             </svg>
           </div>
-          <h1 className="text-2xl font-bold text-white mb-2">Search</h1>
-          <p className="text-text-lo">Enter a search term to find businesses</p>
+          <p className="text-text-lo">Search for restaurants, food trucks, and businesses near you.</p>
         </div>
       </div>
     );
@@ -37,6 +39,7 @@ export default async function SearchPage({
 
   return (
     <div className="max-w-2xl mx-auto px-5 py-6">
+      <SearchBar initialQuery={q} />
       <h1 className="text-2xl font-bold text-white mb-1">
         Search results for &ldquo;{q}&rdquo;
       </h1>
