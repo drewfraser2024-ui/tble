@@ -10,12 +10,19 @@ export default function AccountPage() {
   const router = useRouter();
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
+  const [isAdmin, setIsAdmin] = useState(false);
 
   useEffect(() => {
     const supabase = createClient();
     supabase.auth.getUser().then(({ data: { user } }) => {
       setUser(user);
       setLoading(false);
+      if (user) {
+        fetch('/api/admin/check')
+          .then((r) => (r.ok ? r.json() : { isAdmin: false }))
+          .then((d) => setIsAdmin(!!d.isAdmin))
+          .catch(() => {});
+      }
     });
   }, []);
 
@@ -72,6 +79,7 @@ export default function AccountPage() {
       </div>
 
       <div className="glass-card divide-y divide-[var(--hairline)] overflow-hidden">
+        {isAdmin && <Row href="/admin" label="All Users (Admin)" />}
         {isOwner && <Row href="/dashboard" label="Owner Dashboard" />}
         <Row href="/settings" label="Settings" />
         <Row href="/search" label="Find a place to review" />
