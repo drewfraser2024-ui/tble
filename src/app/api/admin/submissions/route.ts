@@ -63,6 +63,7 @@ export async function POST(request: Request) {
 
   // approve: geocode address, insert into businesses, then remove from queue.
   const coords = await geocodeAddress({
+    name: sub.name,
     address: sub.address,
     city: sub.city,
     state: sub.state,
