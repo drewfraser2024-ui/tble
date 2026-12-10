@@ -6,8 +6,10 @@
 
 async function searchOSM(query: string): Promise<{ lat: number; lng: number } | null> {
   try {
+    // Restrict to the US so a loose name search can't match a same-named place
+    // in another country (e.g. a "Chili's" in Mexico). Tble It is US-only.
     const res = await fetch(
-      `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(query)}`,
+      `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=us&q=${encodeURIComponent(query)}`,
       { headers: { 'User-Agent': 'TbleItApp/1.0 (business listing geocoder)' } }
     );
     if (!res.ok) return null;
