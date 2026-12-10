@@ -80,6 +80,7 @@ export default function AccountPage() {
 
       <div className="glass-card divide-y divide-[var(--hairline)] overflow-hidden">
         {isAdmin && <Row href="/admin" label="All Users (Admin)" />}
+        {isAdmin && <Row href="/admin/submissions" label="Place Submissions (Admin)" />}
         {isOwner && <Row href="/dashboard" label="Owner Dashboard" />}
         <Row href="/settings" label="Settings" />
         <Row href="/search" label="Find a place to review" />

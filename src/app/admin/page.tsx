@@ -93,9 +93,14 @@ export default function AdminUsersPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-5 py-10">
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-white">Users</h1>
-        <p className="text-text-lo text-sm mt-1">Everyone who has signed up for Tble It</p>
+      <div className="mb-6 flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold text-white">Users</h1>
+          <p className="text-text-lo text-sm mt-1">Everyone who has signed up for Tble It</p>
+        </div>
+        <Link href="/admin/submissions" className="text-turquoise text-sm font-semibold hover:underline shrink-0">
+          Place Submissions →
+        </Link>
       </div>
 
       {/* Stats */}
