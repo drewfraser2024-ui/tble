@@ -86,6 +86,7 @@ export async function POST(req: NextRequest) {
     mediaType?: string;
     businessName?: string;
     reviewId?: string;
+    submissionId?: string;
     receiptStoragePath?: string;
     receiptUrl?: string;
   };
@@ -95,7 +96,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400 });
   }
 
-  const { imageBase64, mediaType, businessName, reviewId, receiptStoragePath, receiptUrl } = body;
+  const { imageBase64, mediaType, businessName, reviewId, submissionId, receiptStoragePath, receiptUrl } = body;
   if (!imageBase64 || !businessName) {
     return NextResponse.json(
       { error: 'imageBase64 and businessName are required.' },
@@ -161,22 +162,43 @@ export async function POST(req: NextRequest) {
     // client writes to verification columns). This prevents forged "Verified Visit".
     const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-    if (reviewId && serviceKey && supabaseUrl) {
+    const needsPersist = reviewId || submissionId;
+    if (needsPersist && serviceKey && supabaseUrl) {
       const admin = createServiceClient(supabaseUrl, serviceKey, {
         auth: { persistSession: false },
       });
-      const { error: updateError } = await admin
-        .from('reviews')
-        .update({
-          verification_status: status,
-          verification_confidence: confidence,
-          receipt_total: data.total_amount,
-          receipt_dated_on: data.purchase_date,
-          receipt_storage_path: receiptStoragePath ?? null,
-          receipt_url: receiptUrl ?? null,
-          verified_at: status === 'verified' ? new Date().toISOString() : null,
-        })
-        .eq('id', reviewId);
+
+      let updateError;
+      if (reviewId) {
+        // Existing-business flow: write onto the live review row.
+        ({ error: updateError } = await admin
+          .from('reviews')
+          .update({
+            verification_status: status,
+            verification_confidence: confidence,
+            receipt_total: data.total_amount,
+            receipt_dated_on: data.purchase_date,
+            receipt_storage_path: receiptStoragePath ?? null,
+            receipt_url: receiptUrl ?? null,
+            verified_at: status === 'verified' ? new Date().toISOString() : null,
+          })
+          .eq('id', reviewId));
+      } else {
+        // New-place flow: the review is held on the submission until an admin
+        // approves the place. Write the AI result here so the client cannot forge it.
+        ({ error: updateError } = await admin
+          .from('business_submissions')
+          .update({
+            review_verification_status: status,
+            review_verification_confidence: confidence,
+            receipt_total: data.total_amount,
+            receipt_dated_on: data.purchase_date,
+            receipt_storage_path: receiptStoragePath ?? null,
+            receipt_url: receiptUrl ?? null,
+          })
+          .eq('id', submissionId));
+      }
+
       if (updateError) {
         console.error('Receipt verification DB write failed:', updateError.message);
         return NextResponse.json(
@@ -184,7 +206,7 @@ export async function POST(req: NextRequest) {
           { status: 500 }
         );
       }
-    } else if (reviewId && !serviceKey) {
+    } else if (needsPersist && !serviceKey) {
       console.error('SUPABASE_SERVICE_ROLE_KEY not configured — cannot persist verification.');
       return NextResponse.json(
         { error: 'Verification is not fully configured.' },

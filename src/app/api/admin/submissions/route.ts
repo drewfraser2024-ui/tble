@@ -94,6 +94,63 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: insErr.message }, { status: 500 });
   }
 
+  // Promote the submitter's held review (if any) into a live review on the new
+  // business. The AI verification status/receipt fields were written server-side
+  // at submission time, so they are trusted here. A DB trigger recalculates the
+  // business's avg rating + review count automatically on insert.
+  let reviewPublished = false;
+  const hasReview =
+    created &&
+    sub.submitted_by &&
+    typeof sub.review_text === 'string' &&
+    sub.review_text.trim().length >= 20 &&
+    sub.review_overall_rating >= 1 &&
+    sub.review_overall_rating <= 5;
+
+  if (hasReview) {
+    const reviewId = crypto.randomUUID();
+    const { error: revErr } = await admin.from('reviews').insert({
+      id: reviewId,
+      business_id: created.id,
+      user_id: sub.submitted_by,
+      user_display_name: sub.submitter_name || 'Anonymous',
+      overall_rating: sub.review_overall_rating,
+      review_text: sub.review_text.trim(),
+      verification_status: sub.review_verification_status || 'unverified',
+      verification_confidence: sub.review_verification_confidence ?? null,
+      receipt_total: sub.receipt_total ?? null,
+      receipt_dated_on: sub.receipt_dated_on ?? null,
+      receipt_storage_path: sub.receipt_storage_path ?? null,
+      receipt_url: sub.receipt_url ?? null,
+      verified_at:
+        sub.review_verification_status === 'verified' ? new Date().toISOString() : null,
+    });
+
+    if (revErr) {
+      // Don't fail the whole approval — the business is already live. Log it so
+      // the review can be recovered manually if needed.
+      console.error('Promoting held review failed:', revErr.message);
+    } else {
+      reviewPublished = true;
+      const ratings = Array.isArray(sub.review_ratings) ? sub.review_ratings : [];
+      const ratingRows = ratings
+        .filter(
+          (r: { compartment?: string; criterion?: string; rating?: number }) =>
+            r && r.compartment && r.criterion && typeof r.rating === 'number' && r.rating > 0
+        )
+        .map((r: { compartment: string; criterion: string; rating: number }) => ({
+          review_id: reviewId,
+          compartment: r.compartment,
+          criterion: r.criterion,
+          rating: r.rating,
+        }));
+      if (ratingRows.length > 0) {
+        const { error: ratingsErr } = await admin.from('review_ratings').insert(ratingRows);
+        if (ratingsErr) console.error('Promoting held review ratings failed:', ratingsErr.message);
+      }
+    }
+  }
+
   // Remove from the queue now that it's live.
   await admin.from('business_submissions').delete().eq('id', id);
 
@@ -102,5 +159,6 @@ export async function POST(request: Request) {
     action: 'approved',
     business: created,
     geocoded: !!coords,
+    reviewPublished,
   });
 }

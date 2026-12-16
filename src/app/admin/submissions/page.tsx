@@ -17,6 +17,19 @@ type Submission = {
   submitter_name: string | null;
   submitter_email: string | null;
   created_at: string;
+  review_text: string | null;
+  review_overall_rating: number | null;
+  review_verification_status: 'unverified' | 'pending' | 'verified' | null;
+  review_verification_confidence: number | null;
+  receipt_url: string | null;
+  receipt_total: number | null;
+  receipt_dated_on: string | null;
+};
+
+const VERIFY_BADGE: Record<string, { label: string; cls: string }> = {
+  verified: { label: '✓ AI verified', cls: 'bg-turquoise/15 text-turquoise' },
+  pending: { label: '⏳ Needs manual check', cls: 'bg-gold/15 text-gold' },
+  unverified: { label: '✕ Not verified', cls: 'bg-white/10 text-text-dim' },
 };
 
 export default function AdminSubmissionsPage() {
@@ -54,11 +67,9 @@ export default function AdminSubmissionsPage() {
       } else {
         setSubs((prev) => prev.filter((s) => s.id !== id));
         if (action === 'approve') {
-          setNote(
-            d.geocoded
-              ? `Approved "${d.business?.name}" — it's live (with map location).`
-              : `Approved "${d.business?.name}" — it's live. (Couldn't auto-locate the address for a map pin.)`
-          );
+          const loc = d.geocoded ? ' (with map location)' : ' (no map pin — address not auto-located)';
+          const rev = d.reviewPublished ? ' Their review is now live.' : '';
+          setNote(`Approved "${d.business?.name}" — it's live${loc}.${rev}`);
         } else {
           setNote('Submission rejected.');
         }
@@ -126,6 +137,37 @@ export default function AdminSubmissionsPage() {
                     {s.website && <p className="truncate">🌐 {s.website}</p>}
                     <p>Submitted by {s.submitter_name || s.submitter_email || 'unknown'}</p>
                   </div>
+
+                  {/* Held review + receipt verification */}
+                  {s.review_text && (
+                    <div className="mt-3 rounded-xl bg-white/5 border border-[var(--hairline)] p-3">
+                      <div className="flex items-center gap-2 flex-wrap mb-1.5">
+                        <span className="text-xs font-semibold text-white">Submitter&apos;s review</span>
+                        {s.review_overall_rating != null && (
+                          <span className="text-xs text-gold">{'★'.repeat(s.review_overall_rating)}<span className="text-text-dim">{'★'.repeat(Math.max(0, 5 - s.review_overall_rating))}</span></span>
+                        )}
+                        {(() => {
+                          const b = VERIFY_BADGE[s.review_verification_status || 'unverified'];
+                          return (
+                            <span className={`text-[11px] px-2 py-0.5 rounded-full font-medium ${b.cls}`}>
+                              {b.label}
+                              {s.review_verification_confidence != null ? ` · ${s.review_verification_confidence}%` : ''}
+                            </span>
+                          );
+                        })()}
+                      </div>
+                      <p className="text-sm text-text-lo whitespace-pre-wrap">{s.review_text}</p>
+                      <div className="flex items-center gap-3 mt-2 text-xs text-text-dim">
+                        {s.receipt_total != null && <span>Receipt total: ${Number(s.receipt_total).toFixed(2)}</span>}
+                        {s.receipt_dated_on && <span>Dated {s.receipt_dated_on}</span>}
+                        {s.receipt_url && (
+                          <a href={s.receipt_url} target="_blank" rel="noopener noreferrer" className="text-turquoise font-medium hover:underline">
+                            View receipt →
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
               <div className="flex gap-2 mt-4">
