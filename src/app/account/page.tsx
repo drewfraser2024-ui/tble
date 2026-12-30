@@ -11,6 +11,9 @@ export default function AccountPage() {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [showDelete, setShowDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   useEffect(() => {
     const supabase = createClient();
@@ -31,6 +34,26 @@ export default function AccountPage() {
     await supabase.auth.signOut();
     router.push('/');
     router.refresh();
+  }
+
+  async function deleteAccount() {
+    setDeleting(true);
+    setDeleteError(null);
+    try {
+      const res = await fetch('/api/account/delete', { method: 'POST' });
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || 'Could not delete your account. Please try again.');
+      }
+      // Clear any client-side session, then leave.
+      const supabase = createClient();
+      await supabase.auth.signOut().catch(() => {});
+      router.push('/');
+      router.refresh();
+    } catch (e) {
+      setDeleteError(e instanceof Error ? e.message : 'Something went wrong.');
+      setDeleting(false);
+    }
   }
 
   const name = user?.user_metadata?.full_name || user?.email?.split('@')[0] || 'Guest';
@@ -91,6 +114,52 @@ export default function AccountPage() {
       <button onClick={signOut} className="btn-ghost w-full py-3.5 mt-6 text-pink">
         Sign Out
       </button>
+
+      <div className="mt-8 pt-6 border-t border-[var(--hairline)]">
+        <button
+          onClick={() => {
+            setDeleteError(null);
+            setShowDelete(true);
+          }}
+          className="w-full py-3 text-sm text-text-lo hover:text-pink transition-colors"
+        >
+          Delete Account
+        </button>
+      </div>
+
+      {showDelete && (
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 px-4 pb-6 sm:pb-0">
+          <div className="glass-card w-full max-w-sm p-6 rounded-2xl">
+            <h2 className="text-lg font-bold text-white mb-2">Delete your account?</h2>
+            <p className="text-sm text-text-lo mb-4">
+              This permanently deletes your Tble It account and all of your data — your reviews,
+              ratings, comments, and place submissions. This cannot be undone.
+            </p>
+            {deleteError && (
+              <p className="text-sm text-pink mb-4">{deleteError}</p>
+            )}
+            <div className="flex flex-col gap-2">
+              <button
+                onClick={deleteAccount}
+                disabled={deleting}
+                className="w-full py-3.5 rounded-xl bg-pink text-white font-semibold disabled:opacity-60 flex items-center justify-center gap-2"
+              >
+                {deleting && (
+                  <span className="w-4 h-4 rounded-full border-2 border-white border-t-transparent animate-spin" />
+                )}
+                {deleting ? 'Deleting…' : 'Yes, delete my account'}
+              </button>
+              <button
+                onClick={() => setShowDelete(false)}
+                disabled={deleting}
+                className="btn-ghost w-full py-3.5"
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
